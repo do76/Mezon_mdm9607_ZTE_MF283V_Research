@@ -1,6 +1,6 @@
 # ZTE MF253V (Mezon) → FDD↔TDD firmware conversion — SCOPE / plan
 
-> **⚠️ SUPERSEDED (2026-10-04) by `MF253V_VERIFICATION_RESULTS.md`.**
+> **⚠️ SUPERSEDED (2026-10-04) by [`VERIFICATION_RESULTS.md`](VERIFICATION_RESULTS.md).**
 > The pre-flight verification DISPROVED this doc's core premise. The baseband is NOT
 > TDD-only — the user's dump runs the same generic full-band `9607_GEN_PACK` modem as
 > stock, and Hakim's "FDD firmware" is byte-identical to plain stock. **A reflash

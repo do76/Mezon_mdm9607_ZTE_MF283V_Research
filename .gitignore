@@ -1,0 +1,16 @@
+# NEVER commit device dumps or NV/EFS data — they contain IMEI, ICCID, Wi-Fi keys, RF cal.
+*.bin
+*.mbn
+*.qcn
+*.xqcn
+efs_tree/
+efs_extracted/
+*backup*/
+dump*/
+rcm.txt
+mezoonnn.txt
+
+# OS / editor noise
+Thumbs.db
+.DS_Store
+*.swp

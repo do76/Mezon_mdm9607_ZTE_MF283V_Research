@@ -24,10 +24,11 @@ own device), and preserve the knowledge so it isn't lost.
   **byte-identical** to plain stock MF253V firmware; its "unlock" step is just a SIM-unlock
   diag script. **Do not reflash expecting FDD** — stock already has it.
 - **Honest outcome on our specific unit:** after fully unlocking (verified at the NV
-  layer), it still wouldn't camp — traced to **reception**, not a lock: the home is
-  cell-edge (a good phone reads ≈ −106 dBm) and the MF253V's internal antennas can't pull
-  it in on *any* band (even B40). Documented for transparency — your mileage depends on
-  your signal and antennas.
+  layer), it still wouldn't camp and reported no measurable signal, including on BITE/B40
+  (which it historically used). A phone read ≈ −106 dBm on Telia at home; one test with
+  an external antenna also failed, but its port/cable condition was not recorded. The
+  cause is **unresolved**: weak coverage, antenna/RF-path fault, or modem state remain
+  plausible. See [`docs/VERIFICATION_RESULTS.md`](docs/VERIFICATION_RESULTS.md).
 
 ## How to unlock (short version)
 Full guide (EN + LT) and a PowerShell helper are in [`guide/`](guide/).
@@ -40,7 +41,20 @@ Full guide (EN + LT) and a PowerShell helper are in [`guide/`](guide/).
      `AT+ZNLOCKBAND=1,0,<mask>,0` (2-arg form returns ERROR).
    - Quirk: the firmware **rejects FDD-only masks** — the mask must include a TDD band.
 
+## Root access (for repair & forensics)
+After unlocking, a **root shell** is reachable with one unauthenticated web request
+(an input-validation bug in the `URL_FILTER_ADD` goform of the 2017 GoAhead web
+stack — full analysis, payload, persistence and caveats in
+[`docs/ROOT_ACCESS.md`](docs/ROOT_ACCESS.md)). Root is what let us pull the unit's
+**operator provisioning file** (`;;LTE(38_40).ini` — the smoking gun for the
+band-lock origin), take **ECC-corrected partition dumps** (UBIFS reconstructs
+cleanly from these, unlike raw NAND reads), and run live diagnostics. Owner-device
+only; the resulting telnet listens on all interfaces — read the caveats first.
+
 ## Repo contents
+- [`docs/ROOT_ACCESS.md`](docs/ROOT_ACCESS.md) — how to get a root shell on your own
+  unit (verified URL-filter injection), persistence via `/etc/rcS-zte`, what root
+  unlocks (ECC-corrected dumps, operator provisioning files, diagnostics), risks/revert.
 - [`docs/VERIFICATION_RESULTS.md`](docs/VERIFICATION_RESULTS.md) — the authoritative evidence
   log: firmware comparison, NV/EFS forensics, live AT tests, conclusions.
 - [`docs/FIRMWARE_DUMP_ANALYSIS.md`](docs/FIRMWARE_DUMP_ANALYSIS.md) — full NAND dump map:
@@ -52,8 +66,9 @@ Full guide (EN + LT) and a PowerShell helper are in [`guide/`](guide/).
 - [`guide/`](guide/) — step-by-step unlock (EN/LT), a technical sheet, and
   `unlock_mf253v.ps1` / `run_unlock.bat`.
 - [`scripts/`](scripts/) — analysis tools used: OOB stripping, magic scanning, URL/FOTA
-  extraction, partition mapping, and an **EFS (`qefs` `efs.mbn`) parser/extractor** incl.
-  the reverse-engineered record format.
+  extraction, partition mapping, an **EFS (`qefs` `efs.mbn`) parser/extractor** incl.
+  the reverse-engineered record format, and `telnet_shell.py` (scriptable telnet client
+  used with the root-access procedure).
 
 ## Firmware update / management endpoints (from the dump)
 The web UI's update check and device management point at **ZTE's** servers (not Mezon):
@@ -62,6 +77,14 @@ The web UI's update check and device management point at **ZTE's** servers (not 
 - `http://dms.ztems.com/zxmdmp/dm` — OMA-DM device management.
 - `http://dl1.ztems.com/zxmdmp/d` — firmware download.
 A Mezon TR-069 ACS reference also exists in the firmware (IP + credential **redacted** here).
+
+## Related MDM9607 platform lead (not a firmware recommendation)
+The [OpenWrt ZTE MF283V page](https://openwrt.org/inbox/toh/zte/mf283v) identifies the
+MF283V as another MDM9607-based router and describes OpenWrt support work. This is useful
+as a **research lead** for understanding the platform and possible host-side diagnostics.
+It does not establish that MF283V firmware is compatible with the MF253V: do not cross-flash
+it. The page also notes that the LTE modem retains its factory MBA/MPSS firmware, so OpenWrt
+on the router side should not be mistaken for a replacement cellular baseband or an RF fix.
 
 ## What is deliberately NOT in this repo (and why)
 To protect privacy, **no device dumps or NV/EFS data are published.** Excluded:

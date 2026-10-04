@@ -65,6 +65,24 @@ config; the `fota`/`ZTEFOTA` partitions stage downloaded images.
   (`zte_nv_item.conf`/`zte_nv_file.conf`) but did not re-impose TDD.
 - Firmware quirk: `AT+ZNLOCKBAND` **rejects FDD-only masks** (must include a TDD band).
 
+## Band provisioning: `nvconfig.ini` → NV items (how the lock is *written*)
+`ztedata/efs_file/nvconfig.ini` is ZTE's **NV provisioning script**, applied at factory/first
+boot (and on certain resets). It writes NV items by nvcode; header example (generic image):
+`;; LTE(1_3_7_8_20_38)+W(1_8)+GSM`. Key entry:
+```
+[NV_SYS3]
+set=1
+type=2
+nvcode=6828          # NV 6828 == LTE band preference == lte_bandpref (the band mask)
+...
+```
+So **`nvconfig.ini` is where the band set is baked in**: the generic image provisions FDD bands
+(1,3,7,8,20,38); a Mezon unit's copy would provision TDD-only (B38/B40). Together with the ZTE
+custom-NV re-apply files (`zte_nv_item.conf`/`zte_nv_file.conf`), this is the "it re-applies the
+band config" mechanism. The Mezon unit's actual `nvconfig.ini` lives in its `ztedata` partition
+— not cleanly extractable from the OOB-stripped raw dump (see
+`extraction_toolkit/notes_OOB_ECC.md`); a clean partition re-dump would recover it.
+
 ## Notes
 - The popular "FDD-TDD conversion" firmware package == plain stock MF253V firmware
   (byte-identical); its "unlock" step is a SIM-unlock diag script. No special FDD image

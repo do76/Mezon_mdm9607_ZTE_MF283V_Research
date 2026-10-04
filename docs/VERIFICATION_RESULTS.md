@@ -3,7 +3,7 @@
 **Date:** 2026-10-04 · Done in WSL (Ubuntu) with binwalk + ubi_reader + python-lzo.
 **Verdict: DO NOT REFLASH. The FDD barrier is configuration (NV/EFS), not the baseband.**
 
-This supersedes the premise of `MF253V_FDD_Conversion_SCOPE.md` ("baseband is
+This supersedes the premise of `FDD_Conversion_SCOPE_superseded.md` ("baseband is
 TDD-only"). That assumption was behavioral inference and is now **disproven by the
 firmware itself.**
 
@@ -164,15 +164,18 @@ against "dead FDD RF" (H2) and toward reception (H4).
 1. **Software is fully unlocked**, verified to the Qualcomm NV layer (`lte_bandpref` = all
    bands, no earfcn/pci lock). Nothing left to unlock.
 2. **Hardware is FDD-capable** (WTR2965 full-band transceiver).
-3. **The wall is reception.** With internal antennas only and weak Telia coverage (−106/
-   SINR 5 on a *good* modem), the MF253V detects zero signal (`CSQ 99`) and cannot acquire
-   or even manually select the network. This is physics (antenna/coverage), not a lock.
+3. **Cause of no reception is unresolved.** The phone's −106 dBm/SINR 5 result is a weak-
+   moderate reference, not a controlled comparison. A later single-external-antenna test
+   also failed on BITE/B40, but the port and antenna/cable condition were not recorded.
+   Weak coverage, antenna/RF-path fault, and modem state remain possible; this is not
+   evidence of a remaining band lock.
 
 ### To actually get it on-air (reception fixes, not software)
-- **External antennas** on the 2 TS-9/SMA ports (biggest lever, ~+5–15 dB) — the most
-  likely thing to make FDD camp at this location. (User currently has none.)
-- **Stronger-coverage placement/location** (internal antennas need more signal than a phone).
-- Where BITE **B40** is strong it will still work (it did historically); B40 is weak here.
+- Test at a phone-confirmed strong-signal location on a supported band, using a known-good
+  antenna/cable on the verified MAIN/ANT1 port. The previous one-antenna trial did not
+  record the port or cable/antenna condition.
+- If the modem still reports `CSQ 99` there, prioritize antenna/RF-path and modem-state
+  diagnosis. Do not infer a fix from the antenna component count alone.
 
 ### Optional (only if certainty on H2 is wanted)
 A definitive FDD RF-cal audit is possible from the full dump (extract EFS2 `/rfc` + `/rfnv`
@@ -181,3 +184,22 @@ per-band cal). Given WTR2965 + behavior, low priority.
 ## Tooling now in place (WSL)
 `~/ztenv` venv with `ubi_reader` + working `python-lzo 1.15`; `binwalk`, `mtd-utils`
 via apt. UBIFS LZO extraction works (the thing Windows/Py3.14 couldn't do).
+
+## Independent review and follow-up (2026-10-04)
+- **Correction to diagnosis:** “reception is the wall” is not proven. The modem showed no
+  service on BITE/B40 (a band it historically used) and one later test with an external
+  antenna also failed. The antenna port and cable/antenna condition were not recorded.
+  Weak coverage, an antenna/RF-path fault, and a modem-state issue remain possible. A
+  phone-confirmed strong-signal test on a supported LTE band is the best discriminator.
+- The device has WTR2965 RF silicon that supports FDD/TDD, but this alone does not prove
+  the individual unit's antenna path, front-end, or per-band calibration is working.
+- An independent read-only extraction attempt from `dump_work/ubi_part.bin` recognized
+  modem and recoveryrootfs UBI volumes, then stopped at `LEB: 275` with “Node size smaller
+  than expected.” This attempt did **not** verify per-band RF calibration.
+- The OpenWrt [ZTE MF283V page](https://openwrt.org/inbox/toh/zte/mf283v) describes another
+  MDM9607-based model and says it retains factory MBA/MPSS modem firmware. This is a
+  platform research lead only; it is not evidence MF283V firmware is compatible with
+  MF253V, nor that OpenWrt fixes this unit's RF problem. Do not cross-flash.
+- A separate older `TECH_SHEET.md` in the working materials incorrectly said MDM9x45;
+  the dump/firmware analysis identifies this unit as MDM9607. The public guide's platform
+  field should be checked against the primary verification evidence before relying on it.

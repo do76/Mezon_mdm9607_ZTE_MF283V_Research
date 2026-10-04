@@ -4,10 +4,10 @@ _Last updated: 2026-10-04. Read this first; it's the single source of truth for 
 ## TL;DR
 A Mezon-branded **ZTE MF253V** LTE CPE (Lithuania) was band-locked to the dead operator
 Mezon's **TDD B38/B40**. Goal: reuse it on current carriers (Telia/Tele2/BITE, mostly
-**FDD** B1/B3/B7/B8/B20) to avoid e-waste. **The band lock is now fully removed and
-verified down to the Qualcomm NV layer.** The device still won't camp — but that is now a
-**reception problem** (internal antennas + weak local coverage), **not** a software lock
-and **not** dead FDD hardware. See "CURRENT CONCLUSION" and "IF YOU CONTINUE".
+**FDD** B1/B3/B7/B8/B20) to avoid e-waste. **The band lock is fully removed and verified
+down to the Qualcomm NV layer.** The device still won't camp; the cause remains unresolved.
+Weak coverage, an antenna/RF-path fault, or a modem-state issue remain plausible. See
+"CURRENT CONCLUSION" and the independent review note.
 
 **Constraints from the owner (respect these):** no flashing random internet firmware
 (stock/model-specific is OK); prefer least-invasive, reversible changes; Windows host with
@@ -40,26 +40,26 @@ WSL available. Owner is technical.
 7. The **528 MB `BD_LRTCMF253VV1.0.0B02.bin` dump IS this unit** (IMEI found at
    `0x10b440e6`). Earlier "different unit" note was WRONG.
 
-## CURRENT CONCLUSION (2026-10-04)
+## CURRENT CONCLUSION (2026-10-04; diagnosis updated)
 - **Software fully unlocked** (verified to NV). **Hardware FDD-capable** (WTR2965).
 - Yet the modem detects **zero** signal: `CSQ 99,99`, `No Service`; narrowing to Telia
   bands and forcing `AT+COPS=1,2,"24601"` → "no network service".
 - Owner's Nokia 5G at the same spot: **−106 dBm RSRP / SINR 5** on Telia (B20/B8/B3) —
-  cell-edge/weak on a *good* antenna. MF253V has **internal antennas only**.
-- → The wall is **reception** (weak coverage + internal antennas), not a lock.
+  weak-moderate reference signal, not a controlled comparison with the MF253V.
+- → No remaining band lock is evident, but the cause of no reception is **unresolved**.
 
 ## UPDATE 2026-10-04 (later): even BITE/B40 fails at the window
 Owner retested at the window with an external antenna on ONE of the two ports, trying Telia,
 BITE, and (inactive) Mezon SIMs: **no signal, no service on any — including BITE, which uses
-B40**, the TDD band this modem always worked on. → The limit is **broad reception across ALL
-bands**, not FDD-specific and not a lock. Consistent with weak coverage at this home on every
-band (Telia −106, B40 weak, Mezon dead). Caveats: (a) one antenna on a 2-port (MAIN+AUX)
+B40**, the TDD band this modem always worked on. This is not FDD-specific and does not look
+like a band-lock issue, but it does **not** prove coverage is the cause. Weak coverage,
+antenna/RF-path fault, and modem state remain possible. Caveats: (a) one antenna on a 2-port (MAIN+AUX)
 device is suboptimal and, if on a *switched* AUX jack, may disconnect an internal antenna —
-use the MAIN/ANT1 port, ideally add a 2nd antenna; (b) owner reports "no change" with the
-antenna, so coverage/RX is the dominant factor.
-**Decisive remaining test:** try the modem at a genuinely strong-LTE location. Camps there =
-unlock succeeded, just needs signal (home too weak for this modem's RX). Nothing anywhere
-even in strong signal = degraded receiver, likely not salvageable.
+use the MAIN/ANT1 port, ideally add a 2nd antenna; (b) port/cable/antenna condition was not
+recorded, so the test is inconclusive.
+**Decisive remaining test:** try the modem at a location where a phone confirms strong LTE
+on a supported band, with a known-good antenna/cable on the verified MAIN/ANT1 port. If it
+still sees nothing, an antenna/RF-path fault or modem-state issue becomes more likely.
 
 ## CURRENT DEVICE STATE (left in best permissive state)
 - `AT+ZNLOCKBAND?` = `1e0080800df` (all MF253V bands). `AT+ZSNT?` = `0,0,0` (auto).
@@ -88,8 +88,8 @@ even in strong signal = degraded receiver, likely not salvageable.
 - Antenna history conflicts: the later report says one external antenna was tried, but
   does not identify port, cable, or antenna condition. Do not repeat “no external antenna
   was fitted” as current fact.
-- The old `MF253V_Mezon_Unlock/TECH_SHEET.md` labels the platform MDM9x45; the dump/firmware
-  investigation identifies MDM9607. Treat the old platform field as stale.
+- An older working-copy tech sheet labeled the platform MDM9x45; the dump/firmware
+  investigation identifies MDM9607. The public technical sheet now reflects MDM9607.
 - An independent read-only extraction attempt from `dump_work/ubi_part.bin` failed at
   `LEB: 275` with “Node size smaller than expected”; per-band RF calibration has not yet
   been audited from this attempt. No device settings or project files were changed.
@@ -139,8 +139,8 @@ also appear in a `\r\n`-separated manifest — those are the directory index, no
 
 ## FILES & LOCATIONS
 - **This handoff:** `HANDOFF_CONTINUE_HERE.md` (project root).
-- **Findings:** `MF253V_VERIFICATION_RESULTS.md` (full evidence log, authoritative).
-- **Superseded:** `MF253V_FDD_Conversion_SCOPE.md` (reflash plan — rejected, kept for history).
+- **Findings:** [`VERIFICATION_RESULTS.md`](VERIFICATION_RESULTS.md) (full evidence log, authoritative).
+- **Superseded:** [`FDD_Conversion_SCOPE_superseded.md`](FDD_Conversion_SCOPE_superseded.md) (reflash plan — rejected, kept for history).
 - **Shareable unlock package (band-lock only):** `MF253V_Mezon_Unlock\` (README_EN/LT,
   TECH_SHEET, `unlock_mf253v.ps1`, `run_unlock.bat`, tools\qtools, tools\drivers).
 - **Full NAND dump of THIS unit (PRIVATE):**
@@ -156,5 +156,3 @@ also appear in a `\r\n`-separated manifest — those are the directory index, no
 ## PRIVACY / SECURITY (do not ignore)
 - Never share/upload: the NAND dumps, `mf253v_nospare.bin`, or any `efs.mbn` (plaintext
   WiFi password, ICCID, IMEI, per-unit RF calibration).
-- `ZTELAV\rcm.txt` contains a **plaintext Hetzner storagebox password** (unrelated to the
-  modem) — owner should rotate/remove it.

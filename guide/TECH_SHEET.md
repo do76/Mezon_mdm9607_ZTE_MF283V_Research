@@ -10,7 +10,7 @@ MF253V. This is a **band-lock** removal — the device is **not** SIM-locked.
 | Model | ZTE MF253V |
 | Firmware (`ATI` revision) | `BD_LRTCMF253VV1.0.0B02` (build 2017-03-15) |
 | Web UI title | `MEZON` |
-| Platform | Qualcomm MDM9607 (NAND) — see `../MF253V_VERIFICATION_RESULTS.md`; the prior MDM9x45 entry was stale |
+| Platform | Qualcomm MDM9607 (NAND) — see [`../docs/VERIFICATION_RESULTS.md`](../docs/VERIFICATION_RESULTS.md) |
 | USB composition (unlocked state) | VID `19D2` / PID `0016` (ZTE Modem + Diagnostics + NMEA) |
 | IMEI | *per device — read with `AT+CGSN`; not published here* |
 
