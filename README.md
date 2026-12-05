@@ -61,6 +61,10 @@ only; the resulting telnet listens on all interfaces — read the caveats first.
   partitions, filesystems, baseband, web UI, and the **update/FOTA endpoints**.
 - [`docs/HANDOFF_CONTINUE_HERE.md`](docs/HANDOFF_CONTINUE_HERE.md) — working notes / how to
   continue (tooling, gotchas, verified commands).
+- [`docs/UNIT_B_AND_DUMP_METHOD.md`](docs/UNIT_B_AND_DUMP_METHOD.md) — second (healthy) unit:
+  NAND/ECC confirmation (same Hynix part as the brick), the ECC-corrected
+  `dd`-over-telnet dump method, the MIBIB read-stall incident, and corrections to the
+  AT band-mask story.
 - [`docs/FDD_Conversion_SCOPE_superseded.md`](docs/FDD_Conversion_SCOPE_superseded.md) — an
   early reflash plan, **superseded/rejected** (kept for history).
 - [`guide/`](guide/) — step-by-step unlock (EN/LT), a technical sheet, and

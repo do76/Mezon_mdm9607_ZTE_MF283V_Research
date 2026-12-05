@@ -79,38 +79,48 @@ URL-encoding cheat sheet for the POST body:
 5. BusyBox on this build also has a capable `nc` (`-l -p -e` all present),
    so a second root service is one line away (see persistence below).
 
-## Making it persist (the clean way)
+## Making it persist — and the one line that bricked a unit (read this)
 
-The root filesystem is **UBIFS mounted read-write** (`ubi0:rootfs on / ... rw`),
-so the stock init script is editable. `/etc/rcS-zte` even contains a
-vendor-commented hook for exactly this:
+> **⚠️ CORRECTION (supersedes earlier advice in this file).** An earlier version of
+> this section recommended appending `nc -ll -p 4444 -e /bin/sh` to `/etc/rcS-zte`
+> for a second persistent root service, and claimed "a syntax error in rcS-zte does
+> not brick … sh continues past a failing line." **That reasoning is wrong and it
+> bricked Unit A.** The correction below replaces it.
 
-```sh
-#start up telnetd for debug use
-# telnetd          ← line 132, commented out by the vendor
-```
+### Why the `nc` line bricks (mechanism)
+`/etc/rcS-zte` is a sequential init script: it brings up networking, the web server,
+Wi-Fi and the QCMAP stack **in lines that execute after** the point where the hook
+was added. The two persistence commands behave very differently:
 
-Back up, edit, syntax-check (do this from the shell you already have):
+- `telnetd -l /bin/sh` **daemonizes** (forks and returns immediately) → the script
+  continues. Safe.
+- `nc -ll -p 4444 -e /bin/sh` does **not** daemonize. `-ll` is a *keep-listening
+  loop*; with no trailing `&` it **blocks in the foreground forever**. `rcS-zte`
+  never returns from that line, so **every later init step never runs** — no LAN
+  bring-up, no web UI, no Wi-Fi. The device looks dead on all interfaces at every
+  boot.
 
-```sh
-cp /etc/rcS-zte /logfs/rcS-zte.bak
-sed -i 's|^# telnetd$|telnetd -l /bin/sh|' /etc/rcS-zte
-sed -i '/^telnetd -l \/bin\/sh$/a nc -ll -p 4444 -e /bin/sh' /etc/rcS-zte
-sh -n /etc/rcS-zte && echo SYNTAX_OK
-md5sum /etc/rcS-zte
-```
+The earlier "sh continues past a failing line" claim is a category error: `sh`
+continues past a line that *fails*, but `nc -ll` does not fail — it **succeeds and
+never returns**. A hang is not a failed command.
 
-- `telnetd -l /bin/sh` → unauthenticated root telnet on :23 at every boot.
-  Use plain `telnetd` instead (no `-l`) if you prefer the login prompt
-  (`root` / `zte9x15`).
-- `nc -ll -p 4444 -e /bin/sh` → persistent BusyBox netcat root service on
-  :4444 (`-ll` = keep serving after each connection drops).
-- The vendor-intended knob also exists now that you have root:
-  `cfg set telnet_debug=1; cfg save` → whenever the vendor's
-  `wired_mode_switch.sh` runs, it restarts telnetd the same way.
+### The rule
+- **Do not edit `/etc/rcS-zte` for persistence.** You don't need to: the
+  `URL_FILTER_ADD` rule that started telnetd **re-arms `telnetd` at every boot on its
+  own** (the router daemon rebuilds the saved URL-filter list). That is the whole
+  persistence mechanism — one, well-understood, and reversible by deleting the rule.
+- If you ever *must* background a service from an init context, it needs **both** a
+  trailing `&` **and** a prior boot-test from a shell you can recover from — never a
+  blind append to the live init script.
+- Writes are the only thing that ever damaged a unit in this project (this line, and
+  diag-port write experiments). Every **read** has been safe.
 
-**Revert:** restore the backup (`cp /logfs/rcS-zte.bak /etc/rcS-zte`) and
-reboot, or delete the two added lines.
+### Safer alternatives (if you want persistence beyond the URL-filter rule)
+`/etc/rcS-zte` contains the vendor's own commented hook (`# telnetd`, near line 132),
+and `telnetd` daemonizes, so it is *not* the dangerous case — but editing the live
+init script is still unnecessary given the self-re-arming rule. Prefer the vendor
+knob instead: `cfg set telnet_debug=1; cfg save` → the vendor's
+`wired_mode_switch.sh` restarts telnetd the same way, with no init-script edit.
 
 **SSH, if you want it:** there is no ssh daemon in the firmware, but the
 root shadow entry is standard SHA-512 (`$6$…`), so a static **dropbear**
@@ -162,10 +172,12 @@ boot until you remove the rule:
 
 ## Risks & recovery
 
-- A syntax error in `rcS-zte` does not brick: the script runs late (after
-  critical mounts) and `sh` continues past a failing line; keep the backup
-  and you can re-push it with `nc`/`tftp` or re-enter via the URL-filter
-  vector (it survives reboots on its own).
+- **`rcS-zte` edits CAN brick** — not via syntax errors (sh does skip those), but via
+  any command that **blocks and never returns** (e.g. a foreground `nc -ll … -e`),
+  which stalls all later init steps. Treat `rcS-zte` as off-limits; rely on the
+  self-re-arming URL-filter rule instead. Recovery from a blocking-line brick is NOT
+  a reboot — the bad line runs again every boot; it needs a write channel to NAND
+  (EDL/programmer or chip-off), i.e. the hard path.
 - Do **not** write to raw `/dev/mtd*` nodes from here; the ECC/erase-block
   rules still apply. `dd if=` reads are fine.
 - Worst case for the injection itself: a malformed iptables rule — cosmetic.
