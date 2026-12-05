@@ -41,6 +41,13 @@ Full guide (EN + LT) and a PowerShell helper are in [`guide/`](guide/).
      `AT+ZNLOCKBAND=1,0,<mask>,0` (2-arg form returns ERROR).
    - Quirk: the firmware **rejects FDD-only masks** — the mask must include a TDD band.
 
+**No USB needed (rooted units):** once you have the root shell (see
+[`docs/ROOT_ACCESS.md`](docs/ROOT_ACCESS.md)), the same AT channel is reachable on-device at
+`/dev/smd7` — `microcom /dev/smd7`, then type the same commands (`ATI` confirms the channel).
+Verified end-to-end this way on the second unit: the band mask **and** `ZSNT` mode change both
+persist across reboot. Use **one reader at a time** on the SMD node. Details in
+[`docs/UNIT_B_AND_DUMP_METHOD.md`](docs/UNIT_B_AND_DUMP_METHOD.md).
+
 ## Root access (for repair & forensics)
 After unlocking, a **root shell** is reachable with one unauthenticated web request
 (an input-validation bug in the `URL_FILTER_ADD` goform of the 2017 GoAhead web

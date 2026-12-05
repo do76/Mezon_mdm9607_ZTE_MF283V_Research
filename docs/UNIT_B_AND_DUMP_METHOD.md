@@ -72,12 +72,46 @@ precise restatement avoids a misconception ("the AT commands did nothing"):
 - **Therefore "just set the band mask directly" (NV/EFS write instead of AT) lands on
   the same NV value** the AT command already produced, and by itself is not expected
   to change the camping result.
-- **Open, under-tested lead:** `/usr/zte_web/efs_file/nvconfig.ini` *provisions*
-  NV 6828 from an operator profile (`;;LTE(38_40).ini` = B38+B40 on a Mezon unit;
-  the generic profile sets FDD bands). Whether this provisioning re-imposes the lock
-  under some conditions (factory reset / specific reboot paths), and whether editing
-  the provisioning source behaves differently from a live NV write, is a clean
-  experiment Unit B can run. Treat as hypothesis, not conclusion.
-- Unit A's real unresolved wall was **reception/RF-path**, not the band mask. Unit B
-  (same firmware, known-good) is the vehicle to confirm the recipe produces a *camping*
-  router when signal is adequate.
+- **Resolved (Unit B, live test): editing `nvconfig.ini` is inert.** Swapping the
+  Mezon `;;LTE(38_40)` profile for the generic all-bands profile (md5-verified in
+  place) and rebooting changed **nothing**. Reason, confirmed on-device: the live
+  band/mode NV is in the **modem's EFS2** (`mtd2`, a raw partition Linux never
+  mounts — not a UBI volume), while `nvconfig.ini` lives on the **system** filesystem
+  (`ubi0:ztedata` @ `/usr/zte_web`) — a different region, never copied into EFS2 at
+  runtime. The applier (`zte_topsw_nvconfig`) is a **commented-out** daemon-module
+  line in `zte_topsw_daemon.conf` (no such binary exists), and `rcS-zte`'s
+  `factory_restore` nvconfig step is commented too. `nvconfig.ini` is only the
+  factory provisioning recipe, read once — not the live lever.
+- Unit A's real unresolved wall was **reception/RF-path**, not the band mask — and
+  **Unit B now reproduces this** (unlock verified and persistent, yet still no signal
+  at its location; see the next section). Confirming a *camping* router still requires
+  a location/antenna with adequate signal.
+
+## Unit B: band-unlock verified live over AT-on-telnet (no USB)
+The full unlock was exercised on Unit B using only the telnet root shell — no USB
+diag port, no qtools. The modem's AT channel is reachable at `/dev/smd7` (also
+`smd8`/`smd11`); `microcom /dev/smd7` gives an interactive AT session, and `ATI`
+returns the ZTE/MF253V identity, confirming the channel. **One reader at a time** —
+several concurrent `cat /dev/smdN` wedge the SMD channel so every response reads
+blank, and `timeout -t N cat` does not reliably kill them; clear stray readers
+(`ps | grep /dev/smd`) or reboot.
+
+Before → unlock → after (the after values **persist** across the `CFUN=1,1` reboot):
+
+| query | before | after |
+|---|---|---|
+| `AT+ZNLOCKBAND?` | `a000000000` (B38+B40) | `1e0080800df` (all bands) |
+| `AT+ZSNT?` | `6` (LTE-only) | `0` (auto, all RAT) |
+| `AT+ZPAS?` | `No Service` | `No Service` |
+| `AT+CEREG?` | `0,2` (searching) | `0,2` (searching) |
+| `AT+CSQ` | `99,99` | `99,99` |
+
+Commands (all over telnet): `AT+ZSNT=0,0,0` → `AT+ZNLOCKBAND=1,0,1e0080800df,0` →
+`AT+CFUN=1,1`. Rollback: `AT+ZNLOCKBAND=1,0,a000000000,0`.
+
+**Conclusion:** the unlock writes cleanly and **persists** — Unit B is an all-band CPE
+at the NV layer, reachable with nothing but the root shell. But with every band open it
+**still** reports No Service and `CSQ 99,99` (searching, not rejected): it detects no
+usable cell at this location. This reproduces Unit A exactly — once unlocked, the
+remaining wall is **reception/coverage/antenna**, not the band lock. Remedies are
+physical (external antenna on the MAIN/ANT1 port; a stronger-signal location), not more AT.
